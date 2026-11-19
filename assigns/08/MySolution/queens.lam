@@ -1,0 +1,35 @@
+# 8-Queens CPS search. Event tuple: (kind, column, row, reversed-board).
+# kind: 0 try, 1 place, 2 reject, 3 backtrack, 4 solution, 5 done.
+let
+  empty : unit -> Strm[(sint, sint, sint, List[sint])] = lam (u: unit) =>
+    lazy_make(lam (v: unit) => stcn_nil());
+  emit : ((sint, sint, sint, List[sint]), unit -> Strm[(sint, sint, sint, List[sint])]) -> Strm[(sint, sint, sint, List[sint])] =
+    lam (p) => lazy_make(lam (u: unit) =>
+      stcn_cons(p.0, lazy_make(lam (v: unit) => lazy_eval(p.1(())))));
+  safe : (sint, sint, List[sint], unit -> Strm[(sint, sint, sint, List[sint])], unit -> Strm[(sint, sint, sint, List[sint])]) -> Strm[(sint, sint, sint, List[sint])] =
+    fix safe(p) =>
+      if list_nilq(p.2) then p.3(())
+      else let previous = list_head(p.2) in
+        if previous == p.0 then p.4(())
+        else if previous == p.0 - p.1 then p.4(())
+        else if previous == p.0 + p.1 then p.4(())
+        else safe(p.0, p.1 + 1, list_tail(p.2), p.3, p.4)
+      end;
+  search : (sint, List[sint], (List[sint], unit -> Strm[(sint, sint, sint, List[sint])]) -> Strm[(sint, sint, sint, List[sint])], unit -> Strm[(sint, sint, sint, List[sint])]) -> Strm[(sint, sint, sint, List[sint])] =
+    fix search(p) =>
+      if p.0 == 8 then p.2(p.1, p.3)
+      else let
+        try_column : sint -> Strm[(sint, sint, sint, List[sint])] = fix try_column(column: sint): Strm[(sint, sint, sint, List[sint])] =>
+          if column == 8 then p.3(())
+          else emit((0, column, p.0, p.1), lam (u: unit) =>
+            safe(column, 1, p.1,
+              lam (v: unit) => emit((1, column, p.0, list_cons(column, p.1)), lam (w: unit) =>
+                search(p.0 + 1, list_cons(column, p.1), p.2,
+                  lam (x: unit) => emit((3, column, p.0, p.1), lam (y: unit) => try_column(column + 1)))),
+              lam (v: unit) => emit((2, column, p.0, p.1), lam (w: unit) => try_column(column + 1))))
+      in try_column(0) end;
+  on_solution : (List[sint], unit -> Strm[(sint, sint, sint, List[sint])]) -> Strm[(sint, sint, sint, List[sint])] =
+    lam (p) => emit((4, -1, -1, p.0), p.1);
+  on_exhausted : unit -> Strm[(sint, sint, sint, List[sint])] =
+    lam (u: unit) => emit((5, -1, -1, list_nil()), empty)
+in search(0, list_nil(), on_solution, on_exhausted) end
