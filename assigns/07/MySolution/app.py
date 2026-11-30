@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import multiprocessing as mp
+import os
 import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -204,10 +205,18 @@ class RpcHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         if body is not None:
             self.send_header("Content-Type", "application/json")
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Content-Length", str(len(encoded)))
         self.end_headers()
         if encoded:
             self.wfile.write(encoded)
+
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
 
     def do_POST(self) -> None:  # noqa: N802
         if self.path != "/rpc":
@@ -230,8 +239,9 @@ class RpcHandler(BaseHTTPRequestHandler):
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    server = ThreadingHTTPServer(("127.0.0.1", 8000), RpcHandler)
-    print("LAMBDA3 JSON-RPC service listening at http://127.0.0.1:8000/rpc")
+    port = int(os.environ.get("LAMBDA_RPC_PORT", "8000"))
+    server = ThreadingHTTPServer(("127.0.0.1", port), RpcHandler)
+    print(f"LAMBDA3 JSON-RPC service listening at http://127.0.0.1:{port}/rpc")
     server.serve_forever()
 
 
