@@ -1,0 +1,14 @@
+openapi: 3.1.0
+info: {title: LAMBDA-studio API, version: '1.0'}
+paths:
+  /api/v1/health: {get: {summary: Health check, responses: {'200': {description: OK}}}}
+  /api/v1/auth/csrf: {get: {summary: CSRF bootstrap, responses: {'200': {description: Token}}}}
+  /api/v1/auth/register: {post: {summary: Register account, responses: {'201': {description: Generic acknowledgement}, '400': {description: Validation error}, '403': {description: CSRF failure}}}}
+  /api/v1/auth/login: {post: {summary: Sign in, responses: {'200': {description: Session cookie and CSRF token}, '401': {description: Generic credentials failure}}}}
+  /api/v1/auth/logout: {post: {summary: Sign out, responses: {'204': {description: Revoked}}}}
+  /api/v1/auth/me: {get: {summary: Current public account, responses: {'200': {description: Account}, '401': {description: Authentication required}}}}
+  /api/v1/programs: {get: {summary: List authenticated user programs, responses: {'200': {description: Page}}}, post: {summary: Create program, responses: {'201': {description: Program}}}}
+  /api/v1/programs/{id}: {get: {summary: Get program, responses: {'200': {description: Program}, '404': {description: Not found}}}, put: {summary: Update with If-Match, responses: {'200': {description: Program}, '409': {description: Conflict}}}, delete: {summary: Delete with If-Match, responses: {'204': {description: Deleted}}}}
+  /api/v1/collections: {get: {summary: List collections, responses: {'200': {description: Page}}}, post: {summary: Create collection, responses: {'201': {description: Collection}}}}
+  /api/v1/collections/{id}: {get: {summary: Get collection, responses: {'200': {description: Collection}}}, put: {summary: Update collection, responses: {'200': {description: Collection}}}, delete: {summary: Delete collection, responses: {'204': {description: Deleted}}}}
+  /rpc: {post: {summary: Public LAMBDA3 JSON-RPC endpoint, responses: {'200': {description: JSON-RPC result or error}}}}
