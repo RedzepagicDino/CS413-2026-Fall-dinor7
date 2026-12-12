@@ -56,6 +56,7 @@ def expected(value):
 
 SCHEMA="""
 PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, username TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE, password_verifier TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, csrf_hash TEXT NOT NULL, created_at INTEGER NOT NULL, last_activity INTEGER NOT NULL, expires_at INTEGER NOT NULL, absolute_expires_at INTEGER NOT NULL, revoked_at INTEGER);
 CREATE TABLE IF NOT EXISTS csrf_contexts (context_hash TEXT PRIMARY KEY, token_hash TEXT NOT NULL, expires_at INTEGER NOT NULL);
@@ -69,7 +70,8 @@ CREATE TABLE IF NOT EXISTS snapshots (token_hash TEXT PRIMARY KEY, owner_id TEXT
 class SQLiteStore:
  def __init__(self,path):
   self.path=str(path); Path(self.path).parent.mkdir(parents=True,exist_ok=True)
-  with self.connect() as db: db.executescript(SCHEMA); db.execute('PRAGMA journal_mode=WAL'); db.execute('PRAGMA synchronous=FULL')
+  with self.connect() as db:
+   db.executescript(SCHEMA); db.execute('PRAGMA journal_mode=WAL'); db.execute('PRAGMA synchronous=FULL'); db.execute('INSERT OR IGNORE INTO schema_migrations VALUES(1,?)',(iso(),))
  def connect(self):
   db=sqlite3.connect(self.path,timeout=10,isolation_level=None); db.row_factory=sqlite3.Row; db.execute('PRAGMA foreign_keys=ON'); return db
  @contextmanager

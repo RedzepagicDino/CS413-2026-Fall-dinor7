@@ -1,4 +1,4 @@
-import os, tempfile, unittest
+import os, tempfile, unittest, subprocess, sys
 from app.main import create_app
 class AppTests(unittest.TestCase):
  def setUp(self):
@@ -19,3 +19,5 @@ class AppTests(unittest.TestCase):
   token=self.login(self.a,'alice'); made=self.a.post('/api/v1/programs',json={'name':'p','source':'1'},headers={'X-CSRF-Token':token}); ident=made.json['program']['id']; tag=made.headers['ETag']; self.assertEqual(self.a.put('/api/v1/programs/'+ident,json={'name':'p','source':'2'},headers={'X-CSRF-Token':token,'If-Match':tag}).status_code,200); self.assertEqual(self.a.put('/api/v1/programs/'+ident,json={'name':'p','source':'3'},headers={'X-CSRF-Token':token,'If-Match':tag}).status_code,409); changed=self.a.put('/api/v1/auth/password',json={'current_password':'a password with enough length!','new_password':'another password with enough length!'},headers={'X-CSRF-Token':token}); self.assertEqual(changed.status_code,200); self.assertNotEqual(changed.json['csrf_token'],token)
  def test_cursor_and_collection_cases_are_account_scoped(self):
   ta=self.login(self.a,'alice'); tb=self.login(self.b,'bobby'); self.a.post('/api/v1/programs',json={'name':'a','source':'1'},headers={'X-CSRF-Token':ta}); self.a.post('/api/v1/programs',json={'name':'b','source':'2'},headers={'X-CSRF-Token':ta}); cursor=self.a.get('/api/v1/programs?limit=1').json['next_cursor']; self.assertEqual(self.b.get('/api/v1/programs?cursor='+cursor).status_code,400); made=self.a.post('/api/v1/collections',json={'name':'tests'},headers={'X-CSRF-Token':ta}); cid=made.json['collection']['id']; tag=made.headers['ETag']; added=self.a.post('/api/v1/collections/'+cid+'/cases',json={'name':'ok','source':'1 + 1','expected':{'kind':'value','value':'2'}},headers={'X-CSRF-Token':ta,'If-Match':tag}); self.assertEqual(added.status_code,201); self.assertEqual(self.b.get('/api/v1/collections/'+cid).status_code,404)
+ def test_backup_and_integrity_check(self):
+  token=self.login(self.a,'alice'); self.a.post('/api/v1/programs',json={'name':'backup','source':'42'},headers={'X-CSRF-Token':token}); backup=self.path+'.bak'; subprocess.run([sys.executable,'scripts/backup.py','backup',self.path,backup],check=True); self.assertEqual(subprocess.check_output([sys.executable,'scripts/backup.py','check',backup],text=True).strip(),'ok'); os.unlink(backup)
