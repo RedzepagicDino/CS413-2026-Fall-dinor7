@@ -86,6 +86,16 @@ class SQLiteStore:
    with self.transaction() as db: db.execute('INSERT INTO accounts VALUES (?,?,?,?,?,?)',(ident,display,key,PASSWORD_HASHER.hash(secret),stamp,stamp))
   except sqlite3.IntegrityError: pass
   return {'message':'If eligible, the account is ready to sign in.'}
+ def rate_ok(self,keys):
+  with self.connect() as db:
+   for key in keys:
+    row=self._one(db,'SELECT blocked_until FROM attempts WHERE scope=?',(key,))
+    if row and row['blocked_until']>epoch(): fail(429,'rate_limited','Too many attempts. Try again shortly.')
+ def record_attempt(self,keys,success):
+  with self.transaction() as db:
+   for key in keys:
+    old=self._one(db,'SELECT failures FROM attempts WHERE scope=?',(key,)); failures=0 if success else min((old['failures'] if old else 0)+1,8); until=0 if success else (epoch()+min(60,2**failures) if failures>=3 else 0)
+    db.execute('INSERT INTO attempts(scope,failures,blocked_until) VALUES(?,?,?) ON CONFLICT(scope) DO UPDATE SET failures=excluded.failures,blocked_until=excluded.blocked_until',(key,failures,until))
  def account_for_login(self,username,password):
   try: _,key=normalize_username(username); secret=normalize_password(password)
   except ApiError: fail(401,'invalid_credentials','Invalid username or password.')
@@ -211,6 +221,8 @@ def create_app(database_path=None):
  root=Path(__file__).resolve().parents[1]; db_path=database_path or os.environ.get('LAMBDA_DB',root/'data'/'lambda_studio.sqlite3')
  app=Flask(__name__,static_folder=str(root/'static')); app.config.update(MAX_CONTENT_LENGTH=MAX_SOURCE+10000,SESSION_COOKIE_NAME='__Host-lambda_session'); app.store=SQLiteStore(db_path)
  def session_raw(): return request.cookies.get(app.config['SESSION_COOKIE_NAME'])
+ def throttle_keys(prefix,username=''):
+  return [prefix+':account:'+str(username).strip().casefold(),prefix+':network:'+str(request.remote_addr or 'unknown')]
  def require_auth():
   record=app.store.session(session_raw())
   if not record: fail(401,'authentication_required','Sign in to continue.')
@@ -240,10 +252,15 @@ def create_app(database_path=None):
   context,token=app.store.csrf_bootstrap(); response=jsonify(csrf_token=token,expires_in=CSRF_TTL); response.set_cookie('lambda_csrf_context',context,httponly=True,samesite='Lax',secure=not app.debug,path='/'); return response
  @app.post('/api/v1/auth/register')
  def register():
-  require_csrf(True); data=parse_json(); only(data,('username','password'),('username','password')); return jsonify(app.store.create_account(data['username'],data['password'])),201
+  require_csrf(True); data=parse_json(); only(data,('username','password'),('username','password')); keys=throttle_keys('register',data['username']); app.store.rate_ok(keys)
+  try: result=app.store.create_account(data['username'],data['password']); app.store.record_attempt(keys,True); return jsonify(result),201
+  except ApiError: app.store.record_attempt(keys,False); raise
  @app.post('/api/v1/auth/login')
  def login():
-  require_csrf(True); data=parse_json(); only(data,('username','password'),('username','password')); account=app.store.account_for_login(data['username'],data['password']); raw,token=app.store.make_session(account['id']); return cookie(jsonify(user={'id':account['id'],'username':account['username']},csrf_token=token),raw)
+  require_csrf(True); data=parse_json(); only(data,('username','password'),('username','password')); keys=throttle_keys('login',data['username']); app.store.rate_ok(keys)
+  try: account=app.store.account_for_login(data['username'],data['password']); app.store.record_attempt(keys,True)
+  except ApiError: app.store.record_attempt(keys,False); raise
+  raw,token=app.store.make_session(account['id']); return cookie(jsonify(user={'id':account['id'],'username':account['username']},csrf_token=token),raw)
  @app.post('/api/v1/auth/logout')
  def logout():
   require_auth(); require_csrf(); app.store.revoke(session_raw()); response=make_response('',204); response.delete_cookie(app.config['SESSION_COOKIE_NAME'],path='/'); return response
