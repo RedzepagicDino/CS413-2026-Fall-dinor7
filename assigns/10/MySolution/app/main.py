@@ -184,7 +184,7 @@ class SQLiteStore:
  def collection_view(self,db,row):
   cases=[]
   for x in db.execute('SELECT * FROM cases WHERE collection_id=? ORDER BY position',(row['id'],)):
-   d=dict(x); d['expected']={'kind':d.pop('expected_kind'), ('value' if d['expected_kind']=='value' else 'category'):d.pop('expected_value')}; cases.append(d)
+   d=dict(x); kind=d.pop('expected_kind'); d['expected']={'kind':kind, ('value' if kind=='value' else 'category'):d.pop('expected_value')}; cases.append(d)
   row.pop('owner_id',None); row['cases']=cases; return row
  def mutate_case(self,owner,collection_id,case_id,data=None,delete=False):
   with self.transaction() as db:
