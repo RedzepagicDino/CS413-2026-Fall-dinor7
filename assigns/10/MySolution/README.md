@@ -15,3 +15,20 @@ Sessions are opaque 256-bit values. Only their SHA-256 verifier is stored. Cooki
 ## Backup and recovery
 
 Create a backup outside `data/`: `python scripts/backup.py backup data/lambda_studio.sqlite3 /safe/location/lambda.bak`. Validate it with `python scripts/backup.py check /safe/location/lambda.bak`; it must print `ok`. To restore, first validate the backup, stop the service, then run `python scripts/backup.py restore /safe/location/lambda.bak data/lambda_studio.sqlite3`. Backups contain password verifiers and must be access-controlled; they contain no raw session IDs. Do not commit databases, backups, credentials, or `.env` files.
+
+## Public-deployment bonus
+
+The application is deployed from the developer laptop through a Cloudflare Quick Tunnel. The public HTTPS URL at the time of submission is `https://sustained-student-gig-state.trycloudflare.com`. Quick Tunnel URLs are temporary and change when the tunnel stops; the deployment remains available only while the laptop, application, and tunnel are running. The instructor's review guidance permits a Cloudflare Tunnel deployment and asks students to state the deployment steps clearly; if it is unavailable, the instructor will contact the student before evaluation.
+
+To restart the deployment on a machine with Python 3.12 and `cloudflared` installed:
+
+```sh
+cd assigns/10/MySolution
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+LAMBDA_HTTPS=1 .venv/bin/python run.py
+# In a second terminal:
+cloudflared tunnel --url http://127.0.0.1:8000
+```
+
+Record the newly printed `https://*.trycloudflare.com` URL and provide it to the instructor if the old URL changed. The public route uses HTTPS; `LAMBDA_HTTPS=1` enables the `Secure`/`__Host-` session-cookie configuration. Local database data remains in `data/lambda_studio.sqlite3`; use the documented backup procedure before any maintenance or restart risk.
