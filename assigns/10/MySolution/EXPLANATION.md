@@ -2,6 +2,14 @@
 
 ## Architecture
 
+```text
+Browser studio → auth adapter → Flask routes → SQLiteStore → SQLite durable database
+       │              │              │               └─ accounts, sessions, programs, collections, cases
+       │              │              └─ validated account ID; CSRF and Origin checks
+       │              └─ HttpOnly opaque session cookie + X-CSRF-Token
+       └────────────────────────────→ POST /rpc → LAMBDA3 parser → type checker → evaluator/compiler
+```
+
 The browser talks to one Flask application origin. The authentication adapter obtains a CSRF token, then login creates an HttpOnly cookie. The REST route layer validates that cookie and derives the account ID. The SQLite store receives that ID as an argument and applies it to every query; no request body has an owner field. SQLite owns transactions, revisions, foreign keys, and durability. `/rpc` is deliberately separate: it accepts LAMBDA3 JSON-RPC requests but never receives database ownership or stored-library access.
 
 ## Demonstration flow
@@ -24,3 +32,5 @@ Use `1 + 2` as a short live trace: the JSON-RPC service validates the envelope a
 ## Evidence and limitations
 
 `python -m unittest discover -s tests -v` currently demonstrates authentication requirement, CSRF rejection, generic credential errors, account isolation, and persistence after a fresh app instance. The backup script uses SQLite's backup API rather than copying a live database file. The submitted design is local/single-process only. It does not provide email verification, password reset, account recovery, MFA, production operations, public deployment, or full production-grade abuse protection. Before presenting, run and record the restart, backup/check/restore, cross-account, stale-ETag, and LAMBDA3 live demonstrations.
+
+Account deletion is not implemented. The retention policy is therefore that records remain until an instructor-authorized maintenance action deletes the account and its dependent sessions/programs/collections/cases atomically; this project does not promise user-initiated deletion.

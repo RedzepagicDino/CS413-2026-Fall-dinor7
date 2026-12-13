@@ -22,4 +22,9 @@ paths:
   /api/v1/programs/{id}: {get: {summary: Get program, responses: {'200': {description: Program}, '404': {description: Not found}}}, put: {summary: Update with If-Match, responses: {'200': {description: Program}, '409': {description: Conflict}}}, delete: {summary: Delete with If-Match, responses: {'204': {description: Deleted}}}}
   /api/v1/collections: {get: {summary: List collections, responses: {'200': {description: Page}}}, post: {summary: Create collection, responses: {'201': {description: Collection}}}}
   /api/v1/collections/{id}: {get: {summary: Get collection, responses: {'200': {description: Collection}}}, put: {summary: Update collection, responses: {'200': {description: Collection}}}, delete: {summary: Delete collection, responses: {'204': {description: Deleted}}}}
+  /api/v1/collections/{id}/cases:
+    post: {summary: Add ordered case with If-Match and CSRF, responses: {'201': {description: Updated collection}, '401': {description: Authentication required}, '403': {description: CSRF failure}, '409': {description: Conflict}, '428': {description: If-Match required}}}
+  /api/v1/collections/{id}/cases/{case_id}:
+    put: {summary: Update case with If-Match and CSRF, responses: {'200': {description: Updated collection}, '404': {description: Not found}, '409': {description: Conflict}}}
+    delete: {summary: Delete case with If-Match and CSRF, responses: {'200': {description: Updated collection}, '404': {description: Not found}, '409': {description: Conflict}}}
   /rpc: {post: {summary: Public LAMBDA3 JSON-RPC endpoint, responses: {'200': {description: JSON-RPC result or error}}}}

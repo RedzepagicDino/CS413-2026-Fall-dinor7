@@ -38,3 +38,7 @@ Mutations return ETags such as `"3"`; updates/deletes require the matching `If-M
 ## RPC boundary
 
 `POST /rpc` is the public, separate Assign07 JSON-RPC 2.0 LAMBDA3 service. It accepts `service.health`, `lambda.typecheck`, `lambda.interpret`, and `lambda.compile`; source limit is 100,000 UTF-8 bytes and interpretation has a two-second deadline. It has no access to account or library tables. See `rpc_service.py` for envelopes and error codes.
+
+## Examples
+
+Registration/login passwords are placeholders: `POST /auth/register` body `{"username":"alice","password":"<password>"}`; `POST /auth/login` uses the same fields and `X-CSRF-Token: <anonymous-token>`. An authenticated mutation uses the browser's HttpOnly cookie automatically plus `X-CSRF-Token: <session-token>` and `If-Match: "1"`. Missing sessions return `401 authentication_required`; invalid CSRF returns `403 csrf_failed`; looking up another user's ID returns `404 record_not_found`; a stale ETag returns `409 revision_conflict` with `current_revision`.
