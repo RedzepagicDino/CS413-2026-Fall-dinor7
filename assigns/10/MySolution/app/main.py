@@ -221,7 +221,8 @@ class SQLiteStore:
 
 def create_app(database_path=None):
  root=Path(__file__).resolve().parents[1]; db_path=database_path or os.environ.get('LAMBDA_DB',root/'data'/'lambda_studio.sqlite3')
- app=Flask(__name__,static_folder=str(root/'static')); app.config.update(MAX_CONTENT_LENGTH=MAX_SOURCE+10000,SESSION_COOKIE_NAME='__Host-lambda_session'); app.store=SQLiteStore(db_path)
+ cookie_name='__Host-lambda_session' if os.environ.get('LAMBDA_HTTPS')=='1' else 'lambda_session'
+ app=Flask(__name__,static_folder=str(root/'static')); app.config.update(MAX_CONTENT_LENGTH=MAX_SOURCE+10000,SESSION_COOKIE_NAME=cookie_name); app.store=SQLiteStore(db_path)
  def session_raw(): return request.cookies.get(app.config['SESSION_COOKIE_NAME'])
  def throttle_keys(prefix,username=''):
   return [prefix+':account:'+str(username).strip().casefold(),prefix+':network:'+str(request.remote_addr or 'unknown')]
@@ -232,7 +233,8 @@ def create_app(database_path=None):
  def require_csrf(preauth=False):
   raw=None if preauth else session_raw(); context=request.cookies.get('lambda_csrf_context') if preauth else None
   if not app.store.csrf_ok(raw,request.headers.get('X-CSRF-Token'),context): fail(403,'csrf_failed','Request security check failed.')
- def cookie(response,raw): response.set_cookie(app.config['SESSION_COOKIE_NAME'],raw,httponly=True,samesite='Lax',secure=not app.debug,path='/'); return response
+ def local_loopback(): return request.host.split(':',1)[0] in ('127.0.0.1','localhost','::1')
+ def cookie(response,raw): response.set_cookie(app.config['SESSION_COOKIE_NAME'],raw,httponly=True,samesite='Lax',secure=not local_loopback(),path='/'); return response
  @app.errorhandler(ApiError)
  def api_error(e): return jsonify(error={'code':e.code,'message':e.message,**e.extra}),e.status
  @app.errorhandler(413)
@@ -251,7 +253,7 @@ def create_app(database_path=None):
   except Exception: return jsonify(jsonrpc='2.0',id=None,error={'code':-32700,'message':'Parse error'}),200
  @app.get('/api/v1/auth/csrf')
  def csrf():
-  context,token=app.store.csrf_bootstrap(); response=jsonify(csrf_token=token,expires_in=CSRF_TTL); response.set_cookie('lambda_csrf_context',context,httponly=True,samesite='Lax',secure=not app.debug,path='/'); return response
+  context,token=app.store.csrf_bootstrap(); response=jsonify(csrf_token=token,expires_in=CSRF_TTL); response.set_cookie('lambda_csrf_context',context,httponly=True,samesite='Lax',secure=not local_loopback(),path='/'); return response
  @app.post('/api/v1/auth/register')
  def register():
   require_csrf(True); data=parse_json(); only(data,('username','password'),('username','password')); keys=throttle_keys('register',data['username']); app.store.rate_ok(keys)
@@ -309,6 +311,8 @@ def create_app(database_path=None):
  @app.get('/signin')
  @app.get('/register')
  def studio(): return send_from_directory(app.static_folder,'index.html')
+ @app.get('/favicon.ico')
+ def favicon(): return ('',204)
  @app.get('/studio/<path:asset>')
  def assets(asset): return send_from_directory(app.static_folder,asset)
  return app
