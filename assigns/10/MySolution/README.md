@@ -4,7 +4,7 @@
 
 Use Python 3.12+ (the included LAMBDA3 implementation requires it). Install dependencies with `python -m pip install -r requirements.txt`, start with `python run.py`, then visit `http://127.0.0.1:8000`. Run tests with `python -m unittest discover -s tests -v`.
 
-The SQLite database defaults to `data/lambda_studio.sqlite3`; set `LAMBDA_DB` to override it. SQLite uses WAL, `synchronous=FULL`, foreign keys on every connection, and immediate transactions. Every successful mutation is committed before its response.
+The SQLite database defaults to `data/lambda_studio.sqlite3`; set `LAMBDA_DB` to override it. SQLite uses WAL, `synchronous=FULL`, foreign keys on every connection, immediate transactions, and a `schema_migrations` version table. Every successful mutation is committed before its response.
 
 ## Security model
 

@@ -1,5 +1,16 @@
 openapi: 3.1.0
 info: {title: LAMBDA-studio API, version: '1.0'}
+components:
+  securitySchemes:
+    sessionCookie: {type: apiKey, in: cookie, name: __Host-lambda_session}
+    csrfHeader: {type: apiKey, in: header, name: X-CSRF-Token}
+  schemas:
+    Error: {type: object, required: [error], properties: {error: {type: object, required: [code, message], properties: {code: {type: string}, message: {type: string}}}}}
+    User: {type: object, required: [id, username], properties: {id: {type: string, format: uuid}, username: {type: string}}}
+    Program: {type: object, required: [id, name, source, revision], properties: {id: {type: string, format: uuid}, name: {type: string}, source: {type: string, maxLength: 100000}, description: {type: string, maxLength: 2000}, revision: {type: integer}}}
+    Expected: {oneOf: [{type: object, required: [kind, value], properties: {kind: {const: value}, value: {type: string}}}, {type: object, required: [kind, category], properties: {kind: {const: error}, category: {enum: [syntax, type]}}}]}
+    Case: {type: object, required: [id, name, source, expected], properties: {id: {type: string, format: uuid}, name: {type: string}, source: {type: string}, expected: {$ref: '#/components/schemas/Expected'}}}
+    Collection: {type: object, required: [id, name, revision, cases], properties: {id: {type: string, format: uuid}, name: {type: string}, description: {type: string}, revision: {type: integer}, cases: {type: array, items: {$ref: '#/components/schemas/Case'}}}}
 paths:
   /api/v1/health: {get: {summary: Health check, responses: {'200': {description: OK}}}}
   /api/v1/auth/csrf: {get: {summary: CSRF bootstrap, responses: {'200': {description: Token}}}}
