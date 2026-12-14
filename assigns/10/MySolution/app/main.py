@@ -134,8 +134,19 @@ class SQLiteStore:
   context,token=opaque(),opaque()
   with self.transaction() as db: db.execute('DELETE FROM csrf_contexts WHERE expires_at<?',(epoch(),)); db.execute('INSERT INTO csrf_contexts VALUES (?,?,?)',(digest(context),digest(token),epoch()+CSRF_TTL))
   return context,token
+ def refresh_session_csrf(self,raw):
+  record=self.session(raw)
+  if not record: return None
+  token=opaque()
+  with self.transaction() as db: db.execute('UPDATE sessions SET csrf_hash=? WHERE token_hash=? AND revoked_at IS NULL',(digest(token),digest(raw)))
+  return token
  def csrf_ok(self,session_raw,header,context_raw):
-  origin=request.headers.get('Origin'); configured=request.host_url.rstrip('/')
+  origin=request.headers.get('Origin')
+  # Cloudflare terminates public HTTPS before forwarding to this local Flask
+  # process over HTTP.  Use its forwarded scheme when comparing Origins so a
+  # genuine HTTPS browser request is not mistaken for a cross-site request.
+  scheme=request.headers.get('X-Forwarded-Proto',request.scheme).split(',',1)[0].strip()
+  configured=f'{scheme}://{request.host}'
   if origin and origin!=configured: return False
   if not isinstance(header,str) or not header: return False
   with self.connect() as db:
@@ -253,6 +264,8 @@ def create_app(database_path=None):
   except Exception: return jsonify(jsonrpc='2.0',id=None,error={'code':-32700,'message':'Parse error'}),200
  @app.get('/api/v1/auth/csrf')
  def csrf():
+  token=app.store.refresh_session_csrf(session_raw())
+  if token: return jsonify(csrf_token=token,expires_in=CSRF_TTL)
   context,token=app.store.csrf_bootstrap(); response=jsonify(csrf_token=token,expires_in=CSRF_TTL); response.set_cookie('lambda_csrf_context',context,httponly=True,samesite='Lax',secure=not local_loopback(),path='/'); return response
  @app.post('/api/v1/auth/register')
  def register():

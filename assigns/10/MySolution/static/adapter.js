@@ -2,7 +2,7 @@ class AuthAdapter{
  constructor(){this.csrf=null;this.user=null}
  async bootstrap(){let r=await fetch('/api/v1/auth/csrf',{credentials:'same-origin'});let b=await r.json();this.csrf=b.csrf_token}
  async request(path,options={}){let unsafe=!['GET','HEAD'].includes(options.method||'GET');if(unsafe&&!this.csrf)await this.bootstrap();let r=await fetch('/api/v1'+path,{credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...(unsafe?{'X-CSRF-Token':this.csrf}:{}),...(options.headers||{})}});let b=r.status===204?null:await r.json();if(!r.ok){let e=new Error(b?.error?.message||'Request failed');e.status=r.status;e.body=b;throw e}if(b?.csrf_token)this.csrf=b.csrf_token;return b}
- async me(){try{this.user=(await this.request('/auth/me')).user}catch(e){if(e.status!==401)throw e;this.user=null}return this.user}
+ async me(){try{this.user=(await this.request('/auth/me')).user;if(this.user)await this.bootstrap()}catch(e){if(e.status!==401)throw e;this.user=null}return this.user}
  login(username,password){return this.request('/auth/login',{method:'POST',body:JSON.stringify({username,password})})}
  register(username,password){return this.request('/auth/register',{method:'POST',body:JSON.stringify({username,password})})}
  logout(){return this.request('/auth/logout',{method:'POST'})}
